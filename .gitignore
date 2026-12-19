@@ -1,0 +1,11 @@
+node_modules/
+web/dist/
+*.log
+.DS_Store
+.env
+.env.*
+coverage/
+# wallets and game state live outside the repo (DALA-data), never commit them
+wallets/
+data/
+.vercel
