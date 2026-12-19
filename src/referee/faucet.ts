@@ -30,7 +30,8 @@ export class Faucet {
     return this.queue.length;
   }
 
-  request(address: string, ip: string): FaucetReply {
+  request(rawAddress: string, ip: string): FaucetReply {
+    const address = rawAddress.trim().toLowerCase();
     const now = this.o.now();
     const day = Math.floor(now / DAY);
     if (day !== this.day) {

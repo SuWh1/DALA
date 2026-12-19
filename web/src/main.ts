@@ -172,16 +172,21 @@ onState((s, prev) => {
   revealing = true;
   const turn = s.turnsResolved;
   const fights = s.history.find((h) => h.turn === turn)?.fights ?? [];
-  bell();
-  board.ghosts([]);
-  board.paint(prev.board, colorOf);
-  setTimeout(() => board.paint(s.board, colorOf), 2000);
-  void board.reveal(fights, colorOf).then(() => {
+  const finish = (): void => {
     revealing = false;
     const latest = state() ?? s;
     paintAll(latest);
     toast(myOutcome(latest, turn) ?? captureLine(latest, turn));
-  });
+  };
+  try {
+    bell();
+  } catch {
+    // no audio in this browser
+  }
+  board.ghosts([]);
+  board.paint(prev.board, colorOf);
+  setTimeout(() => board.paint(s.board, colorOf), 2000);
+  board.reveal(fights, colorOf).then(finish, finish);
 });
 onConnection((ok) => {
   $('.conn').hidden = ok;

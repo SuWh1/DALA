@@ -32,6 +32,8 @@ function engine(extra: Partial<EngineOptions> = {}): Engine {
     lastCallSec: 180,
     feeZats: 10_000,
     network: 'test',
+    settleSec: 0,
+    roundOf: (s) => (JSON.parse(dec(s)) as OpenedMove).drandRound,
     now: () => clock,
     open: (s) => {
       openCalls += 1;
@@ -132,12 +134,58 @@ describe('Engine', () => {
     assert.equal(paid.find((t) => t.recipientAddress === 'addrA')?.valueZats, Math.floor((490_000 * 60) / 90));
   });
 
+  it('should still pay the other winners when one prize address is rejected', async () => {
+    await announce();
+    bid(1, 'HHHH', sealed(1, 18, 'addrA', 'Aru'), 300_000);
+    bid(2, 'JJJJ', sealed(2, 0, 'badaddr', 'Bek'), 200_000);
+    clock = bell(2) + 130;
+    const send = wallet.send.bind(wallet);
+    wallet.send = async (rs) => {
+      if (rs.some((r) => r.address === 'badaddr')) throw new Error('invalid address');
+      return send(rs);
+    };
+    const s = await engine().tick();
+    assert.equal(s.payout?.txids.length, 1);
+    assert.deepEqual(wallet.sent.filter((t) => t.kind === 'sent').map((t) => t.recipientAddress), ['addrA']);
+  });
+
   it('should publish the viewing key once the prizes are sent', async () => {
     await announce();
     bid(1, 'FFFF', sealed(1, 18, 'addrA', 'Aru'));
     clock = bell(2) + 130;
     const s = await engine().tick();
     assert.equal(s.viewingKey?.ufvk, 'uviewtest1simulated');
+  });
+
+  it('should drop a pouch sealed to the wrong round without asking drand', async () => {
+    await announce();
+    bid(1, 'KKKK', enc('not an envelope'));
+    clock = bell(1) + 130;
+    const s = await engine().tick();
+    assert.equal(openCalls, 0);
+    assert.equal(s.turnsResolved, 1);
+  });
+
+  it('should keep its state when the wallet briefly shows no game', async () => {
+    await announce();
+    bid(1, 'NNNN', sealed(1, 18, 'addrA', 'Aru'));
+    clock = bell(2) + 130;
+    const e = engine();
+    await e.tick();
+    const real = wallet.transfers.bind(wallet);
+    wallet.transfers = async () => [];
+    await e.tick();
+    wallet.transfers = real;
+    await engine().tick();
+    assert.equal(wallet.sent.filter((t) => t.kind === 'sent').length, 1);
+  });
+
+  it('should wait before paying while late pouches can still be mined', async () => {
+    await announce();
+    bid(1, 'MMMM', sealed(1, 18, 'addrA', 'Aru'));
+    clock = bell(2) + 130;
+    const s = await engine({ settleSec: 240 }).tick();
+    assert.equal(s.payout, null);
   });
 
   it('should not open a pouch twice', async () => {

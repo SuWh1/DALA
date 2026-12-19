@@ -59,6 +59,7 @@ export class ZingoSession implements Wallet {
     child.stderr.on('data', () => undefined);
     child.on('exit', (code) => {
       log.info('zingolib-cli exited', { code });
+      if (this.pending) clearTimeout(this.pending.timer);
       this.pending?.reject(new Error(`zingolib-cli exited with code ${code}`));
       this.pending = null;
       this.child = null;
@@ -102,6 +103,7 @@ export class ZingoSession implements Wallet {
         this.buffer = '';
         const timer = setTimeout(() => {
           this.pending = null;
+          child.kill();
           reject(new Error(`zingolib-cli timed out on "${command.split(' ')[0]}": ${this.buffer.slice(0, 300)}`));
         }, timeoutMs);
         this.pending = { resolve, reject, timer };

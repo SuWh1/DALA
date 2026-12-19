@@ -26,9 +26,10 @@ const cfg = {
   lastCallSec: num('LAST_CALL', 180),
   feeZats: num('PAYOUT_FEE', 30_000),
   faucetZats: num('FAUCET_ZATS', 1_000_000),
-  faucetCap: num('FAUCET_CAP', 60),
+  faucetCap: num('FAUCET_CAP', 0),
   tickMs: num('TICK_MS', 8000),
   announce: process.env.ANNOUNCE ?? '',
+  vault: process.env.VAULT_NAME ?? 'vault',
 };
 
 /** ANNOUNCE="id|2026-12-20T13:00:00+05:00|30|16|0.001" posts that game once, if the kazan has not already. */
@@ -87,10 +88,10 @@ function send(res: http.ServerResponse, status: number, body: unknown): void {
 
 async function main(): Promise<void> {
   const sim = cfg.simulate ? await startSimulation() : null;
-  const wallet: Wallet = sim?.wallet ?? new ZingoSession({ bin: cfg.bin, dataDir: path.join(cfg.data, 'vault'), server: cfg.server, logFile: path.join(cfg.data, 'vault-cli.log') });
+  const wallet: Wallet = sim?.wallet ?? new ZingoSession({ bin: cfg.bin, dataDir: path.join(cfg.data, cfg.vault), server: cfg.server, logFile: path.join(cfg.data, `${cfg.vault}-cli.log`) });
   const engine = new Engine({
     wallet,
-    stateFile: path.join(cfg.data, cfg.simulate ? 'sim-state.json' : 'referee-state.json'),
+    stateFile: path.join(cfg.data, cfg.simulate ? 'sim-state.json' : `referee-${cfg.vault}.json`),
     revealDelaySec: cfg.simulate ? 4 : cfg.revealDelaySec,
     lastCallSec: cfg.simulate ? 15 : cfg.lastCallSec,
     feeZats: cfg.feeZats,
@@ -108,7 +109,7 @@ async function main(): Promise<void> {
   let announced = false;
   const faucet = new Faucet({ wallet, amountZats: cfg.faucetZats, dailyCap: cfg.faucetCap, ipCooldownSec: 6 * 3600, now: nowSec });
 
-  let json = '';
+  let snapshot: Record<string, unknown> | null = null;
   let busy = false;
   const tick = async (): Promise<void> => {
     if (busy) return;
@@ -116,7 +117,7 @@ async function main(): Promise<void> {
     try {
       await sim?.step(engine.snapshot());
       const snap = await engine.tick();
-      json = JSON.stringify(snap);
+      snapshot = { ...snap };
       if (planned && !announced && (snap.game?.id !== planned.id || snap.game.startAtSec !== planned.startAtSec)) {
         await wallet.send([{ address: snap.vaultAddress, amountZats: 10_000, memo: encodeGame(planned) }]);
         announced = true;
@@ -135,8 +136,8 @@ async function main(): Promise<void> {
   const server = http.createServer((req, res) => {
     const url = (req.url ?? '/').split('?')[0];
     if (req.method === 'OPTIONS') return send(res, 204, '');
-    if (req.method === 'GET' && url === '/api/state') return json ? send(res, 200, json) : send(res, 503, { error: 'The referee is waking up.' });
-    if (req.method === 'GET' && url === '/api/health') return send(res, 200, { ok: true, ready: json !== '' });
+    if (req.method === 'GET' && url === '/api/state') return snapshot ? send(res, 200, { ...snapshot, nowSec: nowSec() }) : send(res, 503, { error: 'The referee is waking up.' });
+    if (req.method === 'GET' && url === '/api/health') return send(res, 200, { ok: true, ready: snapshot !== null });
     if (req.method === 'POST' && url === '/api/coins') {
       readJson(req)
         .then((body) => {

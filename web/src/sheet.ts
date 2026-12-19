@@ -10,7 +10,7 @@ import { paymentUri, zatsToZec } from '../../src/core/zip321.js';
 import { label } from './board-view.js';
 import { esc, parseTaz, taz } from './format.js';
 import { addMove, local, saveLocal } from './local.js';
-import { state } from './state.js';
+import { serverNow, state } from './state.js';
 import { randomAddress } from './practice.js';
 
 const STEP_ZATS = 10_000;
@@ -115,7 +115,7 @@ function render(): void {
       s.simulated
         ? '<p class="help">Practice round. No wallet needed, no coins move.</p>'
         : `<label class="field"><span>Prize address</span><input name="address" autocomplete="off" spellcheck="false" placeholder="utest1..." value="${esc(me.address)}"/></label>
-    <p class="help">Winnings go here. Copy it from Zingo. <a href="${FAUCET_URL}" target="_blank" rel="noopener">Need test coins?</a></p>`
+    <p class="help">Winnings go here. It is published with the results, so use a fresh one from Zingo. <a href="${FAUCET_URL}" target="_blank" rel="noopener">Need test coins?</a></p>`
     }
     <p class="err" role="alert"></p>
     <button class="btn primary wide" data-act="seal">Seal move · ${taz(pick)} TAZ</button>
@@ -128,6 +128,14 @@ async function renderPending(): Promise<void> {
   const p = pending;
   if (!s || !p) return;
   const arrived = (s.sealed[p.turn] ?? []).includes(p.tag);
+  const missed = !arrived && !s.simulated && s.game !== null && serverNow() >= bellAt(s.game, p.turn);
+  if (missed) {
+    root.innerHTML = `<button class="x" data-act="close" aria-label="Close">×</button>
+      <h2>That bell has rung</h2>
+      <p class="hint">If you have not paid yet, do not pay this one. Seal a new move for the next bell.</p>
+      <button class="btn primary wide" data-act="close">Back to the steppe</button>`;
+    return;
+  }
   const t = BOARD[p.tile];
   const wide = matchMedia('(min-width: 720px)').matches;
   const existingQr = root.querySelector('.qr')?.innerHTML ?? '';

@@ -8,8 +8,16 @@ let offsetSec = 0;
 let failures = 0;
 let onStatus: (ok: boolean) => void = () => undefined;
 
-function push(next: PublicState): void {
-  offsetSec = next.nowSec - Date.now() / 1000;
+let bestRttMs = Infinity;
+let bestAt = 0;
+
+function push(next: PublicState, rttMs = 0, sentAtMs = Date.now()): void {
+  const now = Date.now();
+  if (rttMs <= bestRttMs * 1.5 || now - bestAt > 60_000) {
+    bestRttMs = Math.min(rttMs, bestRttMs);
+    bestAt = now;
+    offsetSec = next.nowSec + 0.5 - (sentAtMs + rttMs / 2) / 1000;
+  }
   const prev = current;
   current = next;
   for (const fn of listeners) fn(next, prev);
@@ -33,12 +41,13 @@ function nextDelayMs(s: PublicState | null): number {
 
 async function poll(): Promise<void> {
   try {
+    const sentAt = Date.now();
     const res = await fetch('/api/state', { cache: 'no-store' });
     if (!res.ok) throw new Error(String(res.status));
     const next = (await res.json()) as PublicState;
     failures = 0;
     onStatus(true);
-    push(next);
+    push(next, Date.now() - sentAt, sentAt);
   } catch {
     failures = Math.min(failures + 1, 4);
     onStatus(false);

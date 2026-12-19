@@ -20,7 +20,7 @@ const toZats = (taz: string): number => {
 async function main(): Promise<void> {
   const [cmd, ...args] = process.argv.slice(2);
   if (!cmd) return out(USAGE);
-  const w = openWallet(path.join(DATA, 'vault'));
+  const w = openWallet(path.join(DATA, process.env.VAULT_NAME ?? 'vault'));
   try {
     if (cmd === 'address') return out(await w.address());
     await waitSynced(w);
