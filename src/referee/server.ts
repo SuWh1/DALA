@@ -6,6 +6,8 @@ import { log } from './log.js';
 import { startSimulation } from './simulate.js';
 import { ZingoSession } from './wallet/zingo-session.js';
 import { unsealMove } from '../core/seal.js';
+import { encodeGame, type GameConfig } from '../core/memo.js';
+import { waitSynced } from '../cli/common.js';
 import type { Wallet } from './wallet/types.js';
 
 const num = (key: string, fallback: number): number => {
@@ -26,7 +28,17 @@ const cfg = {
   faucetZats: num('FAUCET_ZATS', 1_000_000),
   faucetCap: num('FAUCET_CAP', 60),
   tickMs: num('TICK_MS', 8000),
+  announce: process.env.ANNOUNCE ?? '',
 };
+
+/** ANNOUNCE="id|2026-12-20T13:00:00+05:00|30|16|0.001" posts that game once, if the kazan has not already. */
+function plannedGame(spec: string): GameConfig | null {
+  if (!spec) return null;
+  const [id, start, minutes, bells, minTaz] = spec.split('|');
+  const game = { id: id ?? '', startAtSec: Math.floor(new Date(start ?? '').getTime() / 1000), turnSeconds: Math.round(Number(minutes) * 60), turns: Number(bells), minBidZats: Math.round(Number(minTaz) * 1e8) };
+  encodeGame(game);
+  return game;
+}
 
 const MAX_BODY = 2048;
 const nowSec = (): number => Math.floor(Date.now() / 1000);
@@ -88,6 +100,12 @@ async function main(): Promise<void> {
     faucet: cfg.faucetCap > 0,
     simulated: cfg.simulate,
   });
+  if (wallet instanceof ZingoSession) {
+    log.info('syncing the kazan wallet');
+    await waitSynced(wallet);
+  }
+  const planned = cfg.simulate ? null : plannedGame(cfg.announce);
+  let announced = false;
   const faucet = new Faucet({ wallet, amountZats: cfg.faucetZats, dailyCap: cfg.faucetCap, ipCooldownSec: 6 * 3600, now: nowSec });
 
   let json = '';
@@ -97,8 +115,14 @@ async function main(): Promise<void> {
     busy = true;
     try {
       await sim?.step(engine.snapshot());
-      json = JSON.stringify(await engine.tick());
-      await faucet.flush();
+      const snap = await engine.tick();
+      json = JSON.stringify(snap);
+      if (planned && !announced && (snap.game?.id !== planned.id || snap.game.startAtSec !== planned.startAtSec)) {
+        await wallet.send([{ address: snap.vaultAddress, amountZats: 10_000, memo: encodeGame(planned) }]);
+        announced = true;
+        log.info('game announced', planned);
+      }
+      if (cfg.faucetCap > 0) await faucet.flush();
     } catch (err: unknown) {
       log.error('tick failed', err);
     } finally {

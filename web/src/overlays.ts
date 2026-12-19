@@ -21,7 +21,7 @@ export function howTo(): string {
       <li>${ART.bell}<h3>The bell rings.</h3><p>Every pouch opens at the same moment. Not even the referee peeks early.</p></li>
       <li>${ART.take}<h3>Highest bid takes it.</h3><p>Beat a tile's strength to take it. Hold the most land at the last bell and the kazan is yours.</p></li>
     </ol>
-    <button class="btn primary" data-act="dismiss">Ride</button>
+    <div class="row center"><button class="btn primary" data-act="dismiss">Ride</button><a class="btn" href="/?practice">Practice round first</a></div>
   </div>`;
 }
 
@@ -39,8 +39,8 @@ export function finalPanel(s: PublicState): string {
             )
             .join('')}</ol>`
     }
-    <p class="hint">${s.payout ? 'Prizes are on their way to the winners, privately.' : 'Sending prizes...'}</p>
-    <div class="row"><a class="btn" href="#/check">Check it yourself</a><button class="btn primary" data-act="dismiss">See the map</button></div>
+    <p class="hint">${s.simulated ? 'Practice round. No coins moved.' : s.payout ? 'Prizes are on their way to the winners, privately.' : 'Sending prizes...'}</p>
+    <div class="row">${s.simulated ? '<a class="btn" href="/?practice">Play again</a>' : '<a class="btn" href="#/check">Check it yourself</a><a class="btn" href="/?practice">Practice round</a>'}<button class="btn primary" data-act="dismiss">See the map</button></div>
   </div>`;
 }
 
@@ -67,6 +67,7 @@ export function checkPanel(s: PublicState | null): string {
   return `<div class="panel check">
     <a class="x" href="#/" aria-label="Close">×</a>
     <h2>Check it yourself</h2>
+    ${s?.simulated ? '<p class="note">This is a practice round inside your browser. Moves are sealed with the real drand time-lock, but no coins move and nothing touches the chain.</p>' : ''}
     <p class="lede">DALA keeps moves hidden with cryptography, not with promises. Here is everything you need to verify a game.</p>
     <ol class="facts">
       <li><b>Moves are shielded Zcash payments.</b> Each move sends coins to the kazan address below with a 512-byte encrypted memo. The chain never shows who sent it.</li>

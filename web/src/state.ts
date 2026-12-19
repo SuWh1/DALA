@@ -8,6 +8,13 @@ let offsetSec = 0;
 let failures = 0;
 let onStatus: (ok: boolean) => void = () => undefined;
 
+function push(next: PublicState): void {
+  offsetSec = next.nowSec - Date.now() / 1000;
+  const prev = current;
+  current = next;
+  for (const fn of listeners) fn(next, prev);
+}
+
 export const state = (): PublicState | null => current;
 export const serverNow = (): number => Date.now() / 1000 + offsetSec;
 export const onState = (fn: Listener): void => {
@@ -29,12 +36,9 @@ async function poll(): Promise<void> {
     const res = await fetch('/api/state', { cache: 'no-store' });
     if (!res.ok) throw new Error(String(res.status));
     const next = (await res.json()) as PublicState;
-    offsetSec = next.nowSec - Date.now() / 1000;
-    const prev = current;
-    current = next;
     failures = 0;
     onStatus(true);
-    for (const fn of listeners) fn(next, prev);
+    push(next);
   } catch {
     failures = Math.min(failures + 1, 4);
     onStatus(false);
@@ -43,3 +47,11 @@ async function poll(): Promise<void> {
 }
 
 export const startPolling = (): void => void poll();
+
+export function startFeed(tick: () => Promise<PublicState>): void {
+  const loop = async (): Promise<void> => {
+    push(await tick());
+    setTimeout(() => void loop(), 1000);
+  };
+  void loop();
+}

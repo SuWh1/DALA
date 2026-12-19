@@ -13,7 +13,9 @@ import { local, saveLocal } from './local.js';
 import { checkPanel, finalPanel, howTo } from './overlays.js';
 import { closeSheet, initSheet, openSheet, refreshSheet, sheetTile } from './sheet.js';
 import { bell, tick, toggleMute } from './sound.js';
-import { onConnection, onState, serverNow, startPolling, state } from './state.js';
+import { onConnection, onState, serverNow, startFeed, startPolling, state } from './state.js';
+import { createPractice } from './practice.js';
+import { setPracticePay } from './sheet.js';
 
 const THEMES = ['felt', 'night', 'ink'] as const;
 const BELL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-3.3 0-6 2.7-6 6v4l-2 3h16l-2-3V9c0-3.3-2.7-6-6-6z"/><path d="M10 18a2 2 0 0 0 4 0"/></svg>';
@@ -23,11 +25,12 @@ const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('missing #app');
 
 const params = new URLSearchParams(location.search);
+const practice = params.has('practice') ? createPractice() : null;
 const startTheme = THEMES.find((t) => t === params.get('theme')) ?? THEMES.find((t) => t === local().theme) ?? 'felt';
 
 app.innerHTML = `
   <header class="top">
-    <a class="brand" href="#/" aria-label="DALA home">Dala</a>
+    <div class="brand-row"><a class="brand" href="/" aria-label="DALA home">Dala</a>${practice ? '<a class="pill" href="/">Practice · leave</a>' : ''}</div>
     <div class="bell loading" role="timer" aria-live="off">${BELL_ICON}<div><b class="count"></b><span class="cap"></span></div></div>
     <div class="kazan loading">${KAZAN_ICON}<div><b class="amount"></b><span class="cap"></span></div></div>
   </header>
@@ -38,6 +41,7 @@ app.innerHTML = `
     <button class="icon" data-act="howto" aria-label="How to play">?</button>
     <a class="icon" href="#/check" aria-label="Check it yourself"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></a>
     <button class="icon" data-act="sound" aria-label="Sound"></button>
+    ${practice ? '' : '<a class="icon" href="/?practice" aria-label="Practice round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/></svg></a>'}
     <span class="themes" role="radiogroup" aria-label="Look">${THEMES.map((t) => `<button class="theme-dot t-${t}" data-theme="${t}" role="radio" aria-label="${t}"></button>`).join('')}</span>
     <span class="conn" hidden>Referee away. Retrying.</span>
   </nav>
@@ -219,4 +223,9 @@ document.addEventListener('keydown', (e) => {
 document.body.classList.add('booting');
 if (!local().seenHowTo && !location.hash.startsWith('#/check')) showOverlay(howTo());
 route();
-startPolling();
+if (practice) {
+  setPracticePay(practice.pay);
+  startFeed(practice.tick);
+} else {
+  startPolling();
+}
