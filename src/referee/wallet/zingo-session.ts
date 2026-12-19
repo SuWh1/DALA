@@ -102,7 +102,7 @@ export class ZingoSession implements Wallet {
         this.buffer = '';
         const timer = setTimeout(() => {
           this.pending = null;
-          reject(new Error(`zingolib-cli timed out on "${command.split(' ')[0]}"`));
+          reject(new Error(`zingolib-cli timed out on "${command.split(' ')[0]}": ${this.buffer.slice(0, 300)}`));
         }, timeoutMs);
         this.pending = { resolve, reject, timer };
         child.stdin.write(command + '\n');
@@ -139,8 +139,8 @@ export class ZingoSession implements Wallet {
   }
 
   async syncPercent(): Promise<number> {
-    const out = (await this.run('sync status')) as { percentage_total_outputs_scanned?: unknown };
-    return typeof out.percentage_total_outputs_scanned === 'number' ? out.percentage_total_outputs_scanned : 0;
+    const out = (await this.run('sync status')) as { percentage_total_blocks_scanned?: unknown };
+    return typeof out.percentage_total_blocks_scanned === 'number' ? out.percentage_total_blocks_scanned : 0;
   }
 
   async viewingKey(): Promise<{ ufvk: string; birthday: number }> {
