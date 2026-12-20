@@ -306,8 +306,12 @@ body.booting .stage { opacity: 0.6; }
   .steps h3 { margin: 0; }
   .panel { padding: 20px 18px; }
   .panel h2 { font-size: 30px; }
-  .podium li { grid-template-columns: 40px 20px 1fr auto; }
-  .podium .prize { grid-column: 3 / -1; }
+  .podium li { grid-template-columns: 40px 20px 1fr auto; grid-template-areas: 'place sw nm prize' 'place sw pt pt'; row-gap: 2px; column-gap: 10px; }
+  .podium .place { grid-area: place; }
+  .podium .sw { grid-area: sw; }
+  .podium .nm { grid-area: nm; }
+  .podium .prize { grid-area: prize; text-align: right; }
+  .podium .pt { grid-area: pt; font: 500 14px 'Rubik'; color: var(--muted); }
 }
 @keyframes tray-up-phone { from { transform: translateY(100%); } }
 @keyframes hint-out { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }

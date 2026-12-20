@@ -117,6 +117,25 @@ test('should cap the top bar at four and list every rider in the leaderboard', a
   await expect(page.locator('.riders')).toHaveCount(0);
 });
 
+test('should keep each leaderboard row on tidy lines on a phone', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phone only');
+  const four = {
+    ...openGame(),
+    players: ['Bot Burkit', 'Bot Kulan', 'Aru', 'Bot Saiga'].map((banner, i) => ({ id: `p${i}`, banner, color: i, points: 5 - i, tiles: 4 - i })),
+    potZats: 2_000_000,
+    prizes: [{ player: 'p0', zats: 1_240_000 }, { player: 'p1', zats: 620_000 }, { player: 'p2', zats: 210_000 }],
+  };
+  await page.unroute('**/api/state');
+  await page.route('**/api/state', (route) => route.fulfill({ json: four }));
+  await page.reload();
+  await page.getByRole('link', { name: 'Leaderboard' }).click();
+  const row = page.locator('.podium li').first();
+  const name = await row.locator('.nm').boundingBox();
+  const prize = await row.locator('.prize').boundingBox();
+  expect(name && name.height).toBeLessThan(30);
+  expect(name && prize && Math.abs(name.y - prize.y)).toBeLessThan(12);
+});
+
 test('should show when the game ends and what the top three would win now', async ({ page }) => {
   const six = {
     ...openGame(),

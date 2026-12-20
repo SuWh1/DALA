@@ -189,7 +189,7 @@ The core is pure: `replay()` rebuilds a whole game from the payments the kazan r
 
 ```bash
 npm test            # 120 unit tests
-npm run e2e         # 66 Playwright tests in Chrome: full practice rounds on desktop and phone, plus a real-game flow
+npm run e2e         # 67 Playwright tests in Chrome: full practice rounds on desktop and phone, plus a real-game flow
 npm run typecheck
 npm run build
 ```
