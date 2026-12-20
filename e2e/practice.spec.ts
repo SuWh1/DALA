@@ -59,6 +59,7 @@ test.describe('practice round', () => {
     await start(page);
     await bid(page, 0);
     await expect(page.locator('.bell .bids')).toHaveText(/\d+ hidden bids?$/);
+    await expect(page.locator('.banners .empty')).toHaveText('No land taken yet. Bids open at the bell.');
     await expect(page.locator('.bell .bids .hidden-flag')).toHaveCount(1);
   });
 

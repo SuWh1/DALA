@@ -14,7 +14,7 @@ Three promises make it work:
 
 ![Live game d1 on Zcash testnet, three bots holding land before bell 4](docs/board.png)
 
-**Trailer (76 s):** [docs/dala-trailer.mp4](docs/dala-trailer.mp4)
+**Video (88 s):** [docs/dala-trailer.mp4](docs/dala-trailer.mp4). A real bid placed from the public site, paid on testnet, locked until the bell and then checked.
 
 ## A real game, already played
 
@@ -52,6 +52,8 @@ Every prize matches the public rules.
 ## Live game, Sunday 20 December
 
 Game **d1** is announced on chain: 16 bells, one every 30 minutes, from 13:00 to 21:00 Astana time (08:00 to 16:00 UTC), minimum bid 0.001 TAZ. Three bot riders play from the start. Open https://dala-steppe.vercel.app, get test coins from https://faucet.testnet.valargroup.dev and ride.
+
+At 14:39 Astana time a bid of 0.005 TAZ on Altyn Tau was placed from the public site and paid from a Zcash wallet (txid `e9202a9b8255d8f783fcedb73957e0a33ae60e5a5fde7177e338e61b729dd710`). It stayed hidden as bid `5MW4` until bell 4 at 15:00, then opened, counted, and took the region. You can see it in the bell 4 table on the site's check page.
 
 ## How to play
 

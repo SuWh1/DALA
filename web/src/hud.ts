@@ -88,7 +88,8 @@ export function renderBids(root: HTMLElement, s: PublicState): void {
 export function renderBanners(root: HTMLElement, s: PublicState): void {
   const mine = me(s);
   if (s.players.length === 0) {
-    setHtml(root, '<p class="empty">No flags yet. Be the first.</p>');
+    const waiting = s.seal ? (s.sealed[s.seal.turn] ?? []).length > 0 : false;
+    setHtml(root, `<p class="empty">${waiting ? 'No land taken yet. Bids open at the bell.' : 'No flags yet. Be the first.'}</p>`);
     return;
   }
   setHtml(root, `<ol>${barPlayers(s.players, mine, BAR_SIZE)
