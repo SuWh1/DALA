@@ -7,6 +7,7 @@ import { startSimulation } from './simulate.js';
 import { ZingoSession } from './wallet/zingo-session.js';
 import { unsealMove } from '../core/seal.js';
 import { encodeGame, type GameConfig } from '../core/memo.js';
+import { nextGame, parseRotation, shouldAnnounce } from './rotation.js';
 import { waitSynced } from '../cli/common.js';
 import type { Wallet } from './wallet/types.js';
 
@@ -30,6 +31,7 @@ const cfg = {
   tickMs: num('TICK_MS', 8000),
   walletMaxAgeMs: num('WALLET_MAX_AGE_MS', 15 * 60_000),
   announce: process.env.ANNOUNCE ?? '',
+  rotate: process.env.ROTATE ?? '',
   vault: process.env.VAULT_NAME ?? 'vault',
 };
 
@@ -108,6 +110,9 @@ async function main(): Promise<void> {
   }
   const planned = cfg.simulate ? null : plannedGame(cfg.announce);
   let announced = false;
+  const rotation = cfg.simulate ? null : parseRotation(cfg.rotate);
+  let rotatedTo: string | null = null;
+  let pending: GameConfig | null = null;
   const faucet = new Faucet({ wallet, amountZats: cfg.faucetZats, dailyCap: cfg.faucetCap, ipCooldownSec: 6 * 3600, now: nowSec });
 
   let snapshot: Record<string, unknown> | null = null;
@@ -119,10 +124,20 @@ async function main(): Promise<void> {
       await sim?.step(engine.snapshot());
       const snap = await engine.tick();
       snapshot = { ...snap };
-      if (planned && !announced && (snap.game?.id !== planned.id || snap.game.startAtSec !== planned.startAtSec)) {
+      if (planned && !announced && shouldAnnounce(planned, snap.game)) {
         await wallet.send([{ address: snap.vaultAddress, amountZats: 10_000, memo: encodeGame(planned) }]);
         announced = true;
         log.info('game announced', planned);
+      }
+      if (pending && snap.game?.id === pending.id) pending = null;
+      // zingolib-cli can time out after broadcasting, so a retry reuses the same start time instead of picking a new one
+      const next = pending ?? (rotation ? nextGame(snap, nowSec(), rotation) : null);
+      // shortcut: a restart in the seconds before the kazan sees its own memo can post the next game twice; the newest wins
+      if (next && next.id !== rotatedTo) {
+        pending = next;
+        await wallet.send([{ address: snap.vaultAddress, amountZats: 10_000, memo: encodeGame(next) }]);
+        rotatedTo = next.id;
+        log.info('next game announced', next);
       }
       if (cfg.faucetCap > 0) await faucet.flush();
     } catch (err: unknown) {

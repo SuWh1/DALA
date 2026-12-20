@@ -11,6 +11,7 @@ import type { ZingoSession } from '../referee/wallet/zingo-session.js';
 
 const REFEREE = process.env.REFEREE_URL ?? 'http://localhost:8787';
 const MOVE_CHANCE = Number(process.env.BOT_CHANCE ?? 0.75);
+const STAY = process.env.BOT_STAY === '1';
 const USAGE = 'usage:\n  npm run bot -- create <name...>\n  npm run bot -- run <name...>';
 
 interface Rider {
@@ -18,7 +19,7 @@ interface Rider {
   banner: string;
   wallet: ZingoSession;
   address: string;
-  moved: Set<number>;
+  moved: Set<string>;
 }
 
 const dirOf = (name: string): string => path.join(DATA, 'bots', name.toLowerCase());
@@ -35,8 +36,10 @@ async function fetchState(): Promise<PublicState | null> {
 
 async function ride(r: Rider, s: PublicState): Promise<void> {
   const seal = s.seal;
-  if (!s.game || !seal || r.moved.has(seal.turn)) return;
-  r.moved.add(seal.turn);
+  if (!s.game || !seal) return;
+  const key = `${s.game.id}:${seal.turn}`;
+  if (r.moved.has(key)) return;
+  r.moved.add(key);
   if (Math.random() > MOVE_CHANCE) return out(`${r.banner} rests this bell`);
   const tile = chooseTile(s, r.banner);
   const zats = chooseBid(s, tile, s.game.minBidZats);
@@ -46,7 +49,7 @@ async function ride(r: Rider, s: PublicState): Promise<void> {
     const txids = await r.wallet.send([{ address: s.vaultAddress, amountZats: zats, memo }]);
     out(`${r.banner} sealed a move for bell ${seal.turn}: ${txids[0]}`);
   } catch (err: unknown) {
-    r.moved.delete(seal.turn);
+    r.moved.delete(key);
     out(`${r.banner} could not send: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
@@ -70,7 +73,7 @@ async function main(): Promise<void> {
   out(`riding: ${riders.map((r) => r.banner).join(', ')}`);
   for (;;) {
     const s = await fetchState();
-    if (s?.phase === 'over' && s.game && s.turnsResolved >= s.game.turns) break;
+    if (!STAY && s?.phase === 'over' && s.game && s.turnsResolved >= s.game.turns) break;
     if (s) for (const r of riders) await ride(r, s);
     await sleep(15_000);
   }

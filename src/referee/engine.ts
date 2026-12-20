@@ -65,7 +65,7 @@ export function findGame(transfers: Transfer[], nowSec: number): Announced | nul
   const found = transfers
     .filter((t) => t.kind === 'memo-to-self')
     .flatMap((t) => t.memos.map((m) => parseGame(m)).filter((g): g is GameConfig => g !== null).map((game) => ({ game, atSec: t.timeSec ?? nowSec })));
-  const newest = [...found].sort((a, b) => b.atSec - a.atSec)[0];
+  const newest = [...found].sort((a, b) => b.game.startAtSec - a.game.startAtSec || b.atSec - a.atSec)[0];
   if (!newest) return null;
   const same = found.filter((f) => gameKey(f.game) === gameKey(newest.game));
   return { game: newest.game, atSec: Math.min(...same.map((f) => f.atSec)) };
