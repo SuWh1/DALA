@@ -103,7 +103,7 @@ async function main(): Promise<void> {
   });
   if (wallet instanceof ZingoSession) {
     log.info('syncing the kazan wallet');
-    await waitSynced(wallet);
+    await waitSynced(wallet, 180_000).catch((err: unknown) => log.error('sync check did not finish, starting anyway', err));
   }
   const planned = cfg.simulate ? null : plannedGame(cfg.announce);
   let announced = false;
