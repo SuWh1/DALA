@@ -4,6 +4,8 @@ A hidden-move land grab on the Kazakh steppe, played with private Zcash payments
 
 **Play:** https://dala-steppe.vercel.app  ·  **Practice round, no wallet needed:** https://dala-steppe.vercel.app/?practice
 
+**Category:** V, Games & Entertainment
+
 Every bell, riders secretly bid on regions of the map. When the bell rings, every bid opens at the same moment and the biggest bid takes each region. Hold the most land at the last bell and you win the kazan, the prize pot.
 
 Three promises make it work:
@@ -169,7 +171,7 @@ cloudflared tunnel --url http://localhost:8787
 
 Put the tunnel URL in the `rewrites` of `vercel.json` and deploy (`npx vercel --prod`). The referee posts the game announcement once, opens the bids after every bell, pays the winners and publishes the viewing key on its own.
 
-Settings (environment): `LAST_CALL` seconds before a bell when new moves go to the next bell (default 180), `REVEAL_DELAY` seconds the referee waits after a bell before opening the bids (150), `PAYOUT_FEE` zatoshis kept for the prize transaction fee (30000), `FAUCET_CAP` daily claims for the built-in coin tap (0, which keeps it off), `WALLET_MAX_AGE_MS` how long one zingolib-cli process may run before the referee restarts it and waits for a fresh sync (900000), because zingolib can stop syncing after a network outage while it keeps answering.
+Settings (environment): `LAST_CALL` seconds before a bell when new moves go to the next bell (default 180), `REVEAL_DELAY` seconds the referee waits after a bell before opening the bids (150), `PAYOUT_FEE` zatoshis kept for the prize transaction fee (30000), `FAUCET_CAP` daily claims for the built-in coin tap (0, which keeps it off), `WALLET_MAX_AGE_MS` how long one zingolib-cli process may run before the referee restarts it and waits for a fresh sync (900000), because zingolib can stop syncing after a network outage while it keeps answering. `ROTATE` (`bells|minutes|minTaz|breakMinutes|untilISO`, off by default) makes the referee announce the next game once a game is over, paid and the break has passed, until the last day; run the bots with `BOT_STAY=1` so they keep riding from game to game.
 
 ## Project layout
 
@@ -210,7 +212,10 @@ Map outline from Natural Earth (public domain). Sound effects from uisfx (CC0). 
 
 ## Team
 
-Built by [SuWh1](https://github.com/SuWh1) for Zcash Build Weekend Kazakhstan, December 2026.
+- Name: [SuWh1](https://github.com/SuWh1)
+- Role: solo builder (game design, code, tests, video)
+
+Built for Zcash Build Weekend Kazakhstan, December 2026. The code was written during the event: the first commit is from 20 December 2026, 03:43 Astana time. Reused open-source parts: zingolib by Zingo Labs (wallet), tlock-js with the drand quicknet network (time-lock), qrcode, bech32 and @noble/hashes, Vite and Playwright, plus the map, sounds and fonts listed under Credits.
 
 ## AI disclosure
 
