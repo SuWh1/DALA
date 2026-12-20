@@ -9,3 +9,5 @@ coverage/
 wallets/
 data/
 .vercel
+test-results/
+playwright-report/

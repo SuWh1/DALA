@@ -1,7 +1,7 @@
 import type { PublicState } from '../../src/core/public.js';
 import { bellAt } from '../../src/core/schedule.js';
 import { clock, esc, localTime, taz } from './format.js';
-import { local } from './local.js';
+import { bidThisBell, me, myTags } from './local.js';
 import { serverNow } from './state.js';
 
 const POUCH_SVG = '<svg viewBox="-10 -11 20 21" aria-hidden="true"><path class="pouch-body" d="M-7 -1 C-9 6 -5 9 0 9 C5 9 9 6 7 -1 C5 -4 -5 -4 -7 -1 Z"/><path class="pouch-tie" d="M-4 -3 Q0 -6 4 -3 M0 -4.6 L-2.6 -9 M0 -4.6 L2.6 -9"/></svg>';
@@ -49,34 +49,41 @@ export function renderKazan(root: HTMLElement, s: PublicState): void {
   const cap = root.querySelector<HTMLElement>('.cap');
   root.classList.remove('loading');
   if (amount) amount.textContent = `${taz(s.potZats, 3)} TAZ`;
-  if (cap) cap.textContent = 'kazan · top three split it';
-  root.title = s.prizes.length ? s.prizes.map((p, i) => `${i + 1}. ${taz(p.zats)} TAZ`).join('   ') : 'Every bid lands in the kazan. Top three split it 60 / 30 / 10.';
+  if (cap) cap.textContent = 'prize pot in test coins';
+  root.title = s.prizes.length ? s.prizes.map((p, i) => `${i + 1}. ${taz(p.zats)} TAZ`).join('   ') : 'TAZ are free Zcash test coins. Every bid goes into the pot, and the top three split it 60 / 30 / 10.';
 }
 
 export function renderPouches(root: HTMLElement, s: PublicState): void {
+  if (s.simulated && s.game && s.phase === 'over' && s.turnsResolved >= s.game.turns) {
+    root.innerHTML = '<a class="btn primary" href="/?practice">Play again</a>';
+    return;
+  }
   const turn = s.seal?.turn ?? null;
-  const tags = turn ? (s.sealed[turn] ?? []) : [];
-  const mine = new Set(local().moves.map((m) => m.tag));
   if (!turn) {
     root.innerHTML = '';
     return;
   }
+  const tags = s.sealed[turn] ?? [];
+  const mine = myTags(s);
+  const moved = bidThisBell(s);
   const shown = tags.slice(0, MAX_POUCHES);
   const extra = tags.length - shown.length;
-  root.innerHTML = `<div class="pouch-row">${shown.map((t) => `<span class="pouch${mine.has(t) ? ' mine' : ''}">${POUCH_SVG}</span>`).join('')}${extra > 0 ? `<span class="more">+${extra}</span>` : ''}</div>
-    <span class="cap">${tags.length === 0 ? `No sealed moves for bell ${turn} yet` : `${tags.length} sealed for bell ${turn}`}</span>`;
+  const row = tags.length
+    ? `<div class="pouch-row" title="${tags.length} hidden bid${tags.length === 1 ? '' : 's'} for bell ${turn}">${shown.map((t) => `<span class="pouch${mine.has(t) ? ' mine' : ''}">${POUCH_SVG}</span>`).join('')}${extra > 0 ? `<span class="more">+${extra}</span>` : ''}</div>`
+    : '';
+  root.innerHTML = `${row}<span class="cap${moved ? '' : ' cta'}">${moved ? `Your bid is in. It opens at bell ${turn}.` : `${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} a tile to place your bid`}</span>`;
 }
 
 export function renderBanners(root: HTMLElement, s: PublicState): void {
-  const me = local().banner.trim().toLowerCase();
+  const mine = me(s);
   if (s.players.length === 0) {
-    root.innerHTML = '<p class="empty">No banners on the steppe yet. Tap a tile to plant yours.</p>';
+    root.innerHTML = '<p class="empty">No banners yet. Click a tile to plant yours.</p>';
     return;
   }
   root.innerHTML = `<ol>${s.players
     .slice(0, 10)
     .map(
-      (p) => `<li class="${p.banner.toLowerCase() === me ? 'me' : ''}" data-id="${p.id}"><span class="sw" style="--pc:var(--p${p.color % 12})"></span><span class="nm">${esc(p.banner)}</span><span class="pt">${p.points}</span></li>`,
+      (p) => `<li class="${mine.has(p.id) ? 'me' : ''}" data-id="${p.id}"><span class="sw" style="--pc:var(--p${p.color % 12})"></span><span class="nm">${esc(p.banner)}${mine.has(p.id) && p.banner.toLowerCase() !== 'you' ? '<span class="you">you</span>' : ''}</span><span class="pt">${p.points}</span></li>`,
     )
     .join('')}</ol>${s.players.length > 10 ? `<p class="more">and ${s.players.length - 10} more</p>` : ''}`;
 }

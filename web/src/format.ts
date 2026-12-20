@@ -1,4 +1,17 @@
+import type { PublicState } from '../../src/core/public.js';
 import { ZATS_PER_ZEC } from '../../src/core/zip321.js';
+
+const NICE_STEPS = [1, 2, 5];
+const NICE_UNIT = 10_000;
+
+export function niceUp(zats: number): number {
+  if (!Number.isFinite(zats) || zats <= NICE_UNIT) return NICE_UNIT;
+  for (let p = NICE_UNIT; ; p *= 10) for (const n of NICE_STEPS) if (n * p >= zats) return n * p;
+}
+
+export function myPlayerIds(s: PublicState, myTags: ReadonlySet<string>): Set<string> {
+  return new Set(s.history.flatMap((h) => h.moves).flatMap((m) => (m.player && myTags.has(m.tag) ? [m.player] : [])));
+}
 
 export function taz(zats: number, digits = 4): string {
   const v = zats / ZATS_PER_ZEC;

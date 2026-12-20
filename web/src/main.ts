@@ -9,7 +9,7 @@ import type { PublicState } from '../../src/core/public.js';
 import { createBoard, label } from './board-view.js';
 import { esc } from './format.js';
 import { renderBanners, renderBell, renderKazan, renderPouches } from './hud.js';
-import { local, saveLocal } from './local.js';
+import { bidThisBell, local, myTags, saveLocal } from './local.js';
 import { checkPanel, finalPanel, howTo } from './overlays.js';
 import { closeSheet, initSheet, openSheet, refreshSheet, sheetTile } from './sheet.js';
 import { bell, tick, toggleMute } from './sound.js';
@@ -17,7 +17,6 @@ import { onConnection, onState, serverNow, startFeed, startPolling, state } from
 import { createPractice } from './practice.js';
 import { setPracticePay } from './sheet.js';
 
-const THEMES = ['felt', 'night', 'ink'] as const;
 const BELL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-3.3 0-6 2.7-6 6v4l-2 3h16l-2-3V9c0-3.3-2.7-6-6-6z"/><path d="M10 18a2 2 0 0 0 4 0"/></svg>';
 const KAZAN_ICON = '<svg viewBox="0 0 32 28" aria-hidden="true"><path class="k-body" d="M4 11h24c0 8-5 14-12 14S4 19 4 11z"/><path class="k-rim" d="M2 9.5h28M9 9c0-3 3-5 7-5s7 2 7 5"/><path class="k-ear" d="M4 13c-2.5 0-3-3 0-3M28 13c2.5 0 3-3 0-3"/></svg>';
 
@@ -25,8 +24,8 @@ const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('missing #app');
 
 const params = new URLSearchParams(location.search);
-const practice = params.has('practice') ? createPractice() : null;
-const startTheme = THEMES.find((t) => t === params.get('theme')) ?? THEMES.find((t) => t === local().theme) ?? 'felt';
+const bellParam = Number(params.get('bell'));
+const practice = params.has('practice') ? createPractice(bellParam >= 12 && bellParam <= 120 ? bellParam : undefined) : null;
 
 app.innerHTML = `
   <header class="top">
@@ -42,7 +41,6 @@ app.innerHTML = `
     <a class="icon" href="#/check" aria-label="Check it yourself"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></a>
     <button class="icon" data-act="sound" aria-label="Sound"></button>
     ${practice ? '' : '<a class="icon" href="/?practice" aria-label="Practice round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/></svg></a>'}
-    <span class="themes" role="radiogroup" aria-label="Look">${THEMES.map((t) => `<button class="theme-dot t-${t}" data-theme="${t}" role="radio" aria-label="${t}"></button>`).join('')}</span>
     <span class="conn" hidden>Referee away. Retrying.</span>
   </nav>
   <section class="sheet panel" hidden aria-live="polite"></section>
@@ -55,6 +53,7 @@ const $ = <T extends HTMLElement>(sel: string): T => {
   if (!node) throw new Error(`missing ${sel}`);
   return node;
 };
+const stageEl = $('.stage');
 const bellEl = $('.bell');
 const kazanEl = $('.kazan');
 const bannersEl = $('.banners');
@@ -62,12 +61,6 @@ const pouchesEl = $('.pouches');
 const overlay = $('.overlay');
 const toastEl = $('.toast');
 
-function setTheme(t: string): void {
-  document.documentElement.dataset.theme = t;
-  saveLocal({ theme: t });
-  app?.querySelectorAll<HTMLElement>('.theme-dot').forEach((d) => d.setAttribute('aria-checked', String(d.dataset.theme === t)));
-}
-setTheme(startTheme);
 
 function soundIcon(): void {
   $('[data-act="sound"]').innerHTML = local().muted
@@ -80,9 +73,13 @@ const colorOf = (id: string): number => state()?.players.find((p) => p.id === id
 const board = createBoard((i) => {
   board.select(i);
   openSheet(i);
+  updateInvite(state());
 });
 $('.tilt').append(board.svg);
-initSheet($('.sheet'), () => board.select(null));
+initSheet($('.sheet'), () => {
+  board.select(null);
+  updateInvite(state());
+});
 
 let toastTimer = 0;
 function toast(html: string): void {
@@ -95,10 +92,12 @@ function toast(html: string): void {
 function showOverlay(html: string): void {
   overlay.innerHTML = html;
   overlay.hidden = false;
+  updateInvite(state());
 }
 function hideOverlay(): void {
   overlay.hidden = true;
   overlay.innerHTML = '';
+  updateInvite(state());
 }
 
 function route(): void {
@@ -112,9 +111,9 @@ let revealing = false;
 
 function myGhosts(s: PublicState): number[] {
   if (!s.game) return [];
-  const key = `${s.game.id}:${s.game.startAtSec}`;
+  const mine = myTags(s);
   return local()
-    .moves.filter((m) => m.gameKey === key && m.turn > s.turnsResolved && (s.sealed[m.turn] ?? []).includes(m.tag))
+    .moves.filter((m) => mine.has(m.tag) && m.turn > s.turnsResolved && (s.sealed[m.turn] ?? []).includes(m.tag))
     .map((m) => m.tile);
 }
 
@@ -126,7 +125,7 @@ function myOutcome(s: PublicState, turn: number): string | null {
     .map((m) => {
       const t = m.tile === null ? undefined : BOARD[m.tile];
       const name = t ? label(t) : 'your tile';
-      if (!m.counted) return `Your pouch for ${esc(name)} did not count.`;
+      if (!m.counted) return `Your bid for ${esc(name)} did not count.`;
       const won = h?.fights.find((f) => f.tile === m.tile && f.after.owner === m.player);
       return won ? `You hold ${esc(name)}.` : `You were outbid on ${esc(name)}.`;
     });
@@ -144,7 +143,12 @@ function captureLine(s: PublicState, turn: number): string {
   return `Bell ${turn}. ${esc(who)} took ${esc(label(t))}${taken.length > 1 ? ` and ${taken.length - 1} more tile${taken.length > 2 ? 's' : ''} changed hands` : ''}.`;
 }
 
+function updateInvite(s: PublicState | null): void {
+  stageEl.classList.toggle('invite', !!s?.seal && !bidThisBell(s) && sheetTile() === null && overlay.hidden === true);
+}
+
 function paintAll(s: PublicState): void {
+  updateInvite(s);
   board.paint(s.board, colorOf);
   board.ghosts(myGhosts(s));
   renderKazan(kazanEl, s);
@@ -202,12 +206,11 @@ setInterval(() => {
 }, 250);
 
 app.addEventListener('click', (e) => {
-  const target = (e.target as Element).closest<HTMLElement>('[data-act],[data-theme]');
+  const target = (e.target as Element).closest<HTMLElement>('[data-act]');
   if (!target) {
     if (e.target === overlay) location.hash.startsWith('#/check') ? (location.hash = '#/') : hideOverlay();
     return;
   }
-  if (target.dataset.theme) return setTheme(target.dataset.theme);
   const act = target.dataset.act;
   if (act === 'howto') showOverlay(howTo());
   if (act === 'dismiss') {

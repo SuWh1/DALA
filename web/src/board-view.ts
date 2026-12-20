@@ -65,6 +65,7 @@ function tileNode(t: Tile): SVGGElement {
   const { x, y } = center(t);
   const g = el('g', { class: `hex k-${t.kind}`, 'data-i': t.index, transform: `translate(${x.toFixed(2)},${y.toFixed(2)})`, tabindex: 0, role: 'button' });
   g.setAttribute('aria-label', label(t));
+  g.style.setProperty('--ring', String(Math.max(Math.abs(t.q), Math.abs(t.r), Math.abs(t.q + t.r))));
   g.append(el('polygon', { class: 'base', points: hexPts(SIZE - 1.6) }));
   g.append(el('polygon', { class: 'patch', points: hexPts(SIZE - 6) }));
   g.append(el('polygon', { class: 'stitch', points: hexPts(SIZE - 11) }));

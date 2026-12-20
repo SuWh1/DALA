@@ -9,15 +9,15 @@ import { toPublic } from '../../src/referee/public-state.js';
 const RIDERS = ['Kulan', 'Burkit', 'Saiga', 'Tulpar'];
 const MIN_BID = 100_000;
 const TURN_SECONDS = 40;
-const LAST_CALL = 8;
 const REVEAL_DELAY = 3;
 
 export const randomAddress = (): string => encodeUnified('utest', [{ typecode: 3, data: crypto.getRandomValues(new Uint8Array(43)) }]);
 
 /** A whole game inside the browser: same rules, same seals, bots instead of people and no coins. */
-export function createPractice(): { tick: () => Promise<PublicState>; pay: (memo: string, zats: number) => void } {
+export function createPractice(turnSeconds = TURN_SECONDS): { tick: () => Promise<PublicState>; pay: (memo: string, zats: number) => void } {
   const now = (): number => Math.floor(Date.now() / 1000);
-  const game: GameConfig = { id: 'practice', startAtSec: now() + 4, turnSeconds: TURN_SECONDS, turns: 6, minBidZats: MIN_BID };
+  const lastCall = Math.min(8, Math.floor(turnSeconds / 4));
+  const game: GameConfig = { id: 'practice', startAtSec: now() + 4, turnSeconds, turns: 6, minBidZats: MIN_BID };
   const riders = RIDERS.map((name) => ({ banner: `Bot ${name}`, address: randomAddress(), plan: new Map<number, number>() }));
   let incoming: Incoming[] = [];
   const opened = new Map<string, OpenedMove | null>();
@@ -53,7 +53,7 @@ export function createPractice(): { tick: () => Promise<PublicState>; pay: (memo
         .then((m) => opened.set(need.txid, m))
         .catch(() => opened.set(need.txid, null));
     }
-    last = toPublic({ network: 'test', vaultAddress: 'practice', nowSec: now(), lastCallSec: LAST_CALL, faucet: false, simulated: true, game, announcedAtSec: game.startAtSec - 60, replay: r, payout: null, viewingKey: null });
+    last = toPublic({ network: 'test', vaultAddress: 'practice', nowSec: now(), lastCallSec: lastCall, faucet: false, simulated: true, game, announcedAtSec: game.startAtSec - 60, replay: r, payout: null, viewingKey: null });
     void botsMove(last);
     return last;
   }

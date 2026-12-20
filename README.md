@@ -55,7 +55,7 @@ Game **d1** is announced on chain: 16 bells, one every 30 minutes, from 13:00 to
 
 Altyn Tau in the middle is worth 3 points, the six auls are worth 2, every other tile 1. Every coin goes into the kazan, and the top three banners split it 60 / 30 / 10 when the last bell rings.
 
-The game comes in three looks: felt (the default), night and ink. Switch with the three dots in the corner, or open `?theme=night` or `?theme=ink`.
+Open the practice round with `?practice`, or with `?practice&bell=15` for faster 15 second bells.
 
 ## Why this needs Zcash
 
@@ -169,7 +169,8 @@ Settings (environment): `LAST_CALL` seconds before a bell when new moves go to t
 src/core      rules, board, memo format, time-lock seal, replay. Shared by the referee, the verifier and the browser.
 src/referee   zingolib-cli session, engine, HTTP server, simulator, coin tap
 src/cli       vault, bot and verify commands
-web/          the game: Vite and plain TypeScript, SVG board, Web Audio sound, three looks (felt, night, ink)
+web/          the game: Vite and plain TypeScript, SVG board, Web Audio sound
+e2e/          Playwright tests that play practice rounds on desktop and phone, plus a real-game flow with a mocked referee
 test/         node:test suites, including ZIP-316 test vectors and a real drand round trip
 ```
 
@@ -178,7 +179,8 @@ The core is pure: `replay()` rebuilds a whole game from the payments the kazan r
 ## Tests
 
 ```bash
-npm test            # 89 tests
+npm test            # 93 unit tests
+npm run e2e         # 28 Playwright tests in Chrome: full practice rounds on desktop and phone, plus a real-game flow
 npm run typecheck
 npm run build
 ```

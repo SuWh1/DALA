@@ -1,3 +1,6 @@
+import type { PublicState } from '../../src/core/public.js';
+import { myPlayerIds } from './format.js';
+
 const KEY = 'dala.v1';
 
 export interface MyMove {
@@ -12,13 +15,12 @@ export interface MyMove {
 export interface Local {
   banner: string;
   address: string;
-  theme: string;
   muted: boolean;
   seenHowTo: boolean;
   moves: MyMove[];
 }
 
-const defaults: Local = { banner: '', address: '', theme: 'felt', muted: false, seenHowTo: false, moves: [] };
+const defaults: Local = { banner: '', address: '', muted: false, seenHowTo: false, moves: [] };
 
 function read(): Local {
   try {
@@ -41,6 +43,19 @@ export function saveLocal(patch: Partial<Local>): Local {
     // private mode: keep it for this visit only
   }
   return current;
+}
+
+export function myTags(s: PublicState): Set<string> {
+  if (!s.game) return new Set();
+  const key = `${s.game.id}:${s.game.startAtSec}`;
+  return new Set(current.moves.filter((m) => m.gameKey === key).map((m) => m.tag));
+}
+
+export const me = (s: PublicState): Set<string> => myPlayerIds(s, myTags(s));
+
+export function bidThisBell(s: PublicState): boolean {
+  const mine = myTags(s);
+  return !!s.seal && (s.sealed[s.seal.turn] ?? []).some((t) => mine.has(t));
 }
 
 export const addMove = (m: MyMove): Local => saveLocal({ moves: [...current.moves.filter((x) => x.tag !== m.tag), m].slice(-200) });

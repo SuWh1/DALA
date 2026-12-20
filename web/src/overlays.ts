@@ -3,9 +3,19 @@ import type { PublicState } from '../../src/core/public.js';
 import { bellAt } from '../../src/core/schedule.js';
 import { esc, localTime, taz } from './format.js';
 import { label } from './board-view.js';
+import { me } from './local.js';
 
 const REPO = 'https://github.com/SuWh1/DALA';
 const PLACE = ['1st', '2nd', '3rd'];
+const ordinal = (n: number): string => PLACE[n - 1] ?? `${n}th`;
+
+function myPlace(s: PublicState): string {
+  const mine = me(s);
+  const at = s.players.findIndex((p) => mine.has(p.id));
+  if (at < 3) return '';
+  const p = s.players[at];
+  return p ? `<p class="my-place">You finished ${ordinal(at + 1)} with ${p.points} point${p.points === 1 ? '' : 's'}.</p>` : '';
+}
 
 const ART = {
   seal: '<svg viewBox="-60 -50 120 100" aria-hidden="true"><polygon class="a-hex" points="0,-40 34.6,-20 34.6,20 0,40 -34.6,20 -34.6,-20"/><g class="a-pouch" transform="translate(0,4) scale(2.2)"><path class="pouch-body" d="M-7 -1 C-9 6 -5 9 0 9 C5 9 9 6 7 -1 C5 -4 -5 -4 -7 -1 Z"/><path class="pouch-tie" d="M-4 -3 Q0 -6 4 -3 M0 -4.6 L-2.6 -9 M0 -4.6 L2.6 -9"/></g></svg>',
@@ -17,9 +27,9 @@ export function howTo(): string {
   return `<div class="panel howto">
     <h2>How to ride</h2>
     <ol class="steps">
-      <li>${ART.seal}<h3>Pick land. Seal a bid.</h3><p>Send test coins from your Zcash wallet. Nobody can see your move.</p></li>
-      <li>${ART.bell}<h3>The bell rings.</h3><p>Every pouch opens at the same moment. Not even the referee peeks early.</p></li>
-      <li>${ART.take}<h3>Highest bid takes it.</h3><p>Beat a tile's strength to take it. Hold the most land at the last bell and the kazan is yours.</p></li>
+      <li>${ART.seal}<h3>Pick a tile. Bid in secret.</h3><p>Bids are TAZ, free Zcash test coins. Nobody can see your move.</p></li>
+      <li>${ART.bell}<h3>The bell rings.</h3><p>Every bid opens at the same moment. Not even the referee peeks early.</p></li>
+      <li>${ART.take}<h3>Biggest bid takes it.</h3><p>Bid more than a tile's strength to take it. Most points at the last bell wins the pot.</p></li>
     </ol>
     <div class="row center"><button class="btn primary" data-act="dismiss">Ride</button><a class="btn" href="/?practice">Practice round first</a></div>
   </div>`;
@@ -35,10 +45,11 @@ export function finalPanel(s: PublicState): string {
         ? '<p class="hint">Nobody planted a banner this game.</p>'
         : `<ol class="podium">${podium
             .map(
-              (p, i) => `<li><span class="place">${PLACE[i]}</span><span class="sw" style="--pc:var(--p${p.color % 12})"></span><span class="nm">${esc(p.banner)}</span><span class="pt">${p.points} pts</span><span class="prize">${taz(prizes.find((z) => z.player === p.id)?.zats ?? 0)} TAZ</span></li>`,
+              (p, i) => `<li${me(s).has(p.id) ? ' class="me"' : ''}><span class="place">${PLACE[i]}</span><span class="sw" style="--pc:var(--p${p.color % 12})"></span><span class="nm">${esc(p.banner)}</span><span class="pt">${p.points} pts</span><span class="prize">${taz(prizes.find((z) => z.player === p.id)?.zats ?? 0)} TAZ</span></li>`,
             )
             .join('')}</ol>`
     }
+    ${myPlace(s)}
     <p class="hint">${s.simulated ? 'Practice round. No coins moved.' : s.payout ? 'Prizes are on their way to the winners, privately.' : 'Sending prizes...'}</p>
     <div class="row">${s.simulated ? '<a class="btn" href="/?practice">Play again</a>' : '<a class="btn" href="#/check">Check it yourself</a><a class="btn" href="/?practice">Practice round</a>'}<button class="btn primary" data-act="dismiss">See the map</button></div>
   </div>`;
