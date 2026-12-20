@@ -1,16 +1,29 @@
 import type { PublicState } from '../../src/core/public.js';
 import { ZATS_PER_ZEC } from '../../src/core/zip321.js';
 
-const NICE_STEPS = [1, 2, 5];
-const NICE_UNIT = 10_000;
-
-export function niceUp(zats: number): number {
-  if (!Number.isFinite(zats) || zats <= NICE_UNIT) return NICE_UNIT;
-  for (let p = NICE_UNIT; ; p *= 10) for (const n of NICE_STEPS) if (n * p >= zats) return n * p;
-}
-
 export function myPlayerIds(s: PublicState, myTags: ReadonlySet<string>): Set<string> {
   return new Set(s.history.flatMap((h) => h.moves).flatMap((m) => (m.player && myTags.has(m.tag) ? [m.player] : [])));
+}
+
+export function barPlayers<T extends { id: string }>(ranked: readonly T[], mine: ReadonlySet<string>, max: number): T[] {
+  return [...ranked.filter((p) => mine.has(p.id)), ...ranked.filter((p) => !mine.has(p.id))].slice(0, max);
+}
+
+export function duration(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+  if (s >= 60) return `${Math.floor(s / 60)}m`;
+  return `${s}s`;
+}
+
+export function every(seconds: number): string {
+  const unit = seconds % 60 === 0 ? { n: seconds / 60, word: 'minute' } : { n: seconds, word: 'second' };
+  return `${unit.n} ${unit.word}${unit.n === 1 ? '' : 's'}`;
+}
+
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  return `${n}${teen ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 }
 
 export function taz(zats: number, digits = 4): string {

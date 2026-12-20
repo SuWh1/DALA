@@ -1,4 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { parseFirstAddress, parseTransfers } from './zingo-parse.js';
 import type { Recipient, Transfer, Wallet } from './types.js';
 import { log } from '../log.js';
@@ -37,6 +39,9 @@ export function jsonEnd(text: string, start: number): number {
   return -1;
 }
 
+export const restoreArgs = (viewKey: ZingoOptions['viewKey'], walletExists: boolean): string[] =>
+  viewKey && !walletExists ? ['--viewkey', viewKey.ufvk, '--birthday', String(viewKey.birthday)] : [];
+
 /** One long-lived interactive zingolib-cli: it keeps syncing in the background while commands run one at a time. */
 export class ZingoSession implements Wallet {
   private child: ChildProcessWithoutNullStreams | null = null;
@@ -49,7 +54,7 @@ export class ZingoSession implements Wallet {
   private ensure(): ChildProcessWithoutNullStreams {
     if (this.child && this.child.exitCode === null) return this.child;
     const { bin, dataDir, server, logFile, chain = 'testnet', viewKey } = this.opts;
-    const restore = viewKey ? ['--viewkey', viewKey.ufvk, '--birthday', String(viewKey.birthday)] : [];
+    const restore = restoreArgs(viewKey, existsSync(path.join(dataDir, 'zingo-wallet.dat')));
     const child = spawn(bin, ['--chain', chain, '--server', server, '--data-dir', dataDir, '--log-file', logFile, ...restore]);
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {

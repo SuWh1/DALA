@@ -45,9 +45,10 @@ export function toPublic(a: PublicInput): PublicState {
   const turn = !g ? null : (turnAt(g, a.nowSec) ?? (a.nowSec < g.startAtSec ? 1 : null));
   const sealFor = g ? sealTurn(g, phase, turn) : null;
   const ranked = new Map((r?.standings ?? []).map((s) => [s.player, s]));
+  const place = new Map((r?.standings ?? []).map((s, i) => [s.player, i]));
   const players: PublicPlayer[] = Object.entries(r?.players ?? {})
-    .map(([id, p]) => ({ id: idOf(id) ?? '', banner: p.banner, color: p.color, points: ranked.get(id)?.points ?? 0, tiles: ranked.get(id)?.tiles ?? 0 }))
-    .sort((x, y) => y.points - x.points || y.tiles - x.tiles || x.color - y.color);
+    .sort(([x, px], [y, py]) => (place.get(x) ?? Infinity) - (place.get(y) ?? Infinity) || px.color - py.color)
+    .map(([id, p]) => ({ id: idOf(id) ?? '', banner: p.banner, color: p.color, points: ranked.get(id)?.points ?? 0, tiles: ranked.get(id)?.tiles ?? 0 }));
 
   return {
     network: a.network,

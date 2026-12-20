@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { ZingoSession } from '../src/referee/wallet/zingo-session.js';
+import { restoreArgs, ZingoSession } from '../src/referee/wallet/zingo-session.js';
 
 const FAKE = path.join(import.meta.dirname, 'fixtures', 'fake-zingo.sh');
 
@@ -11,5 +11,12 @@ describe('ZingoSession', () => {
     await assert.rejects(z.run('hang', 300), /timed out/);
     assert.deepEqual(await z.run('ping', 3000), { ok: true });
     await z.close();
+  });
+
+  it('should restore from a viewing key only when the wallet file does not exist yet', () => {
+    const key = { ufvk: 'uviewtest1abc', birthday: 42 };
+    assert.deepEqual(restoreArgs(key, false), ['--viewkey', 'uviewtest1abc', '--birthday', '42']);
+    assert.deepEqual(restoreArgs(key, true), []);
+    assert.deepEqual(restoreArgs(undefined, false), []);
   });
 });

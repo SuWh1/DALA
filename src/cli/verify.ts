@@ -35,8 +35,8 @@ async function main(): Promise<void> {
       for (const n of r.needOpen) opened.set(n.txid, await unsealMove(n.sealed).catch(() => null));
       r = run();
     }
-    out(`\n${r.history.reduce((n, h) => n + h.moves.length, 0)} pouches over ${r.turnsResolved} bells, kazan ${zatsToZec(r.potZats)} TAZ\n`);
-    r.standings.forEach((s, i) => out(`${String(i + 1).padStart(2)}. ${s.banner.padEnd(14)} ${String(s.points).padStart(3)} pts  ${s.tiles} tiles`));
+    out(`\n${r.history.reduce((n, h) => n + h.moves.length, 0)} bids over ${r.turnsResolved} bells, kazan ${zatsToZec(r.potZats)} TAZ\n`);
+    r.standings.forEach((s, i) => out(`${String(i + 1).padStart(2)}. ${s.banner.padEnd(14)} ${String(s.points).padStart(3)} pt${s.points === 1 ? ' ' : 's'}  ${s.tiles} tile${s.tiles === 1 ? '' : 's'}`));
     const sent = transfers.filter((t) => t.kind === 'sent' && t.memos.some((m) => m.startsWith(`DALA ${game.id}:`)));
     out('\nprizes the rules give vs. prizes the kazan sent:');
     let ok = r.prizes.length > 0 || sent.length === 0;

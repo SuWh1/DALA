@@ -1,22 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { myPlayerIds, niceUp } from '../web/src/format.js';
+import { barPlayers, duration, every, myPlayerIds, ordinal } from '../web/src/format.js';
 import type { PublicState } from '../src/core/public.js';
 import { addMove, me, myTags } from '../web/src/local.js';
-
-describe('niceUp', () => {
-  it('should round a bid up to the next 1, 2 or 5 step', () => {
-    assert.equal(niceUp(100_000), 100_000);
-    assert.equal(niceUp(100_001), 200_000);
-    assert.equal(niceUp(410_000), 500_000);
-    assert.equal(niceUp(600_000), 1_000_000);
-  });
-
-  it('should fall back to the smallest step for nonsense input', () => {
-    assert.equal(niceUp(Number.NaN), 10_000);
-    assert.equal(niceUp(-5), 10_000);
-  });
-});
 
 describe('myPlayerIds', () => {
   it('should find every player that one of my moves became', () => {
@@ -39,5 +25,51 @@ describe('my moves', () => {
     ] }] } as unknown as PublicState;
     assert.deepEqual([...myTags(s)], ['MMMM']);
     assert.deepEqual([...me(s)], ['p0']);
+  });
+});
+
+describe('barPlayers', () => {
+  const ranked = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id }));
+
+  it('should put my player first even when ranked last', () => {
+    assert.deepEqual(barPlayers(ranked, new Set(['f']), 4).map((p) => p.id), ['f', 'a', 'b', 'c']);
+  });
+
+  it('should show the top of the ranking when I have not played', () => {
+    assert.deepEqual(barPlayers(ranked, new Set(), 4).map((p) => p.id), ['a', 'b', 'c', 'd']);
+  });
+
+  it('should show everyone when fewer players than the cap', () => {
+    assert.deepEqual(barPlayers(ranked.slice(0, 2), new Set(['b']), 4).map((p) => p.id), ['b', 'a']);
+  });
+});
+
+describe('duration', () => {
+  it('should show hours and minutes for a long wait', () => {
+    assert.equal(duration(7 * 3600 + 40 * 60 + 5), '7h 40m');
+  });
+
+  it('should show minutes under an hour', () => {
+    assert.equal(duration(12 * 60 + 30), '12m');
+  });
+
+  it('should show seconds under a minute', () => {
+    assert.equal(duration(45), '45s');
+  });
+
+  it('should never go below zero', () => {
+    assert.equal(duration(-5), '0s');
+  });
+});
+
+describe('ordinal', () => {
+  it('should name every place the way people say it', () => {
+    assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 101].map(ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '101st']);
+  });
+});
+
+describe('every', () => {
+  it('should say how often the bell rings in words', () => {
+    assert.deepEqual([1800, 60, 12, 90, 1].map(every), ['30 minutes', '1 minute', '12 seconds', '90 seconds', '1 second']);
   });
 });
