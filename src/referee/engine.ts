@@ -54,6 +54,12 @@ const fresh = (gameKey: string | null): Saved => ({ gameKey, opened: {}, payout:
 
 const gameKey = (g: GameConfig): string => `${g.id}:${g.startAtSec}`;
 
+const prizeMemoPrefix = (id: string): string => `DALA ${id}:`;
+
+const sentPrizeTxids = (transfers: Transfer[], game: GameConfig): string[] => [
+  ...new Set(transfers.filter((t) => t.kind === 'sent' && t.memos.some((m) => m.startsWith(prizeMemoPrefix(game.id)))).map((t) => t.txid)),
+];
+
 /** The newest game wins; a repeated announcement of that same game keeps its first time so no pouch is dropped. */
 export function findGame(transfers: Transfer[], nowSec: number): Announced | null {
   const found = transfers
@@ -111,6 +117,11 @@ export class Engine {
         r = run(s.opened);
       }
       if (r.over && !s.payout && this.settled(incoming, game, nowSec)) s = await this.commit(await this.pay(s, r, game));
+      if (s.payout?.status === 'sending') {
+        // zingolib-cli can time out after it has already broadcast the prize transaction
+        const txids = sentPrizeTxids(transfers, game);
+        if (txids.length > 0) s = await this.commit({ ...s, payout: { ...s.payout, status: 'sent', txids } });
+      }
       if (s.payout?.status === 'sent' && !s.viewingKey) {
         try {
           s = await this.commit({ ...s, viewingKey: await this.o.wallet.viewingKey() });
@@ -178,7 +189,7 @@ export class Engine {
     const base: Payout = { status: 'sending', txids: [], prizes, atSec: this.o.now() };
     if (prizes.length === 0) return { ...s, payout: { ...base, status: 'sent' } };
     await saveState(this.o.stateFile, { ...s, payout: base });
-    const memo = (i: number): string => `DALA ${game.id}: ${PLACES[i]} place. The steppe remembers.`;
+    const memo = (i: number): string => `${prizeMemoPrefix(game.id)} ${PLACES[i]} place. The steppe remembers.`;
     try {
       const txids = await this.o.wallet.send(prizes.map((p, i) => ({ address: p.player, amountZats: p.zats, memo: memo(i) })));
       log.info('prizes sent', { txids, prizes: prizes.map((p) => p.zats) });

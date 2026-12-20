@@ -1,0 +1,15 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { ZingoSession } from '../src/referee/wallet/zingo-session.js';
+
+const FAKE = path.join(import.meta.dirname, 'fixtures', 'fake-zingo.sh');
+
+describe('ZingoSession', () => {
+  it('should start a fresh wallet process after a command times out', async () => {
+    const z = new ZingoSession({ bin: FAKE, dataDir: '/nonexistent', server: 'none', logFile: '/dev/null' });
+    await assert.rejects(z.run('hang', 300), /timed out/);
+    assert.deepEqual(await z.run('ping', 3000), { ok: true });
+    await z.close();
+  });
+});

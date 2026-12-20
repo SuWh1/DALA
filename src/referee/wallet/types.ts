@@ -19,7 +19,6 @@ export interface Wallet {
   address(): Promise<string>;
   transfers(memoFilter?: string): Promise<Transfer[]>;
   send(recipients: Recipient[]): Promise<string[]>;
-  height(): Promise<number>;
   viewingKey(): Promise<{ ufvk: string; birthday: number }>;
 }
 

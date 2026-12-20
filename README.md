@@ -178,7 +178,7 @@ The core is pure: `replay()` rebuilds a whole game from the payments the kazan r
 ## Tests
 
 ```bash
-npm test            # 86 tests
+npm test            # 89 tests
 npm run typecheck
 npm run build
 ```

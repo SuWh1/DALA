@@ -61,8 +61,18 @@ interface Parsed extends Incoming {
   sealed: Uint8Array;
 }
 
+function unique(incoming: Incoming[]): Incoming[] {
+  const byKey = new Map<string, Incoming>();
+  for (const t of incoming) {
+    const key = `${t.txid}|${t.memo}`;
+    const prev = byKey.get(key);
+    if (!prev || (!prev.confirmed && t.confirmed)) byKey.set(key, t);
+  }
+  return [...byKey.values()];
+}
+
 function parseAll(input: ReplayInput): Parsed[] {
-  return input.incoming.flatMap((t) => {
+  return unique(input.incoming).flatMap((t) => {
     const m = parseMove(t.memo);
     if (!m || m.turn > input.game.turns) return [];
     if (t.timeSec !== null && t.timeSec < input.announcedAtSec) return [];

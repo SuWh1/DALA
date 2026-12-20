@@ -59,10 +59,6 @@ export class FakeWallet implements Wallet {
     return [txid];
   }
 
-  async height(): Promise<number> {
-    return this.tip;
-  }
-
   async viewingKey(): Promise<{ ufvk: string; birthday: number }> {
     return { ufvk: 'uviewtest1simulated', birthday: 4_799_000 };
   }

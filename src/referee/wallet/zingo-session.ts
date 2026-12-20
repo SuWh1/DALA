@@ -53,12 +53,15 @@ export class ZingoSession implements Wallet {
     const child = spawn(bin, ['--chain', chain, '--server', server, '--data-dir', dataDir, '--log-file', logFile, ...restore]);
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {
+      if (this.child !== child) return;
       this.buffer += chunk;
       this.drain();
     });
     child.stderr.on('data', () => undefined);
+    child.stdin.on('error', (err) => log.error('zingolib-cli input closed', err));
     child.on('exit', (code) => {
       log.info('zingolib-cli exited', { code });
+      if (this.child !== child) return;
       if (this.pending) clearTimeout(this.pending.timer);
       this.pending?.reject(new Error(`zingolib-cli exited with code ${code}`));
       this.pending = null;
@@ -103,6 +106,7 @@ export class ZingoSession implements Wallet {
         this.buffer = '';
         const timer = setTimeout(() => {
           this.pending = null;
+          this.child = null;
           child.kill();
           reject(new Error(`zingolib-cli timed out on "${command.split(' ')[0]}": ${this.buffer.slice(0, 300)}`));
         }, timeoutMs);
@@ -122,22 +126,12 @@ export class ZingoSession implements Wallet {
     return parseTransfers(await this.run(memoFilter ? `messages ${memoFilter}` : 'messages'));
   }
 
-  async allTransfers(): Promise<Transfer[]> {
-    return parseTransfers(await this.run('messages'));
-  }
-
   async send(recipients: Recipient[]): Promise<string[]> {
     const json = JSON.stringify(recipients.map((r) => ({ address: r.address, amount: r.amountZats, ...(r.memo ? { memo: r.memo } : {}) })));
     if (json.includes("'")) throw new Error('memo must not contain single quotes');
     const out = (await this.run(`quicksend '${json}'`, 300_000)) as { txids?: unknown };
     if (!Array.isArray(out.txids) || out.txids.length === 0) throw new Error('quicksend returned no txids');
     return out.txids.map(String);
-  }
-
-  async height(): Promise<number> {
-    const out = (await this.run('height')) as { height?: unknown };
-    if (typeof out.height !== 'number') throw new Error('height missing');
-    return out.height;
   }
 
   async syncPercent(): Promise<number> {

@@ -120,6 +120,21 @@ describe('Engine', () => {
     assert.equal(s.history[0]?.moves[0]?.counted, false);
   });
 
+  it('should mark prizes sent when a payment that timed out shows up in the wallet', async () => {
+    await announce();
+    bid(1, 'FFFF', sealed(1, 18, 'addrA', 'Aru'), 300_000);
+    clock = bell(2) + 130;
+    const realSend = wallet.send.bind(wallet);
+    wallet.send = async (r) => {
+      await realSend(r);
+      throw new Error('zingolib-cli timed out on "quicksend"');
+    };
+    await engine().tick();
+    const s = await engine().tick();
+    assert.equal(s.payout?.txids.length, 1);
+    assert.equal(wallet.sent.filter((t) => t.memos.some((m) => m.startsWith('DALA e1:'))).length, 1);
+  });
+
   it('should pay the top three once, even across restarts', async () => {
     await announce();
     bid(1, 'DDDD', sealed(1, 18, 'addrA', 'Aru'), 300_000);

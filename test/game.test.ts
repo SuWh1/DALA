@@ -43,6 +43,13 @@ describe('replay', () => {
     assert.equal(r.players.addrA?.banner, 'Aru');
   });
 
+  it('should count a payment the wallet lists twice only once', () => {
+    const m = move(1, 'DXPE');
+    const r = replay(input([m, { ...m }], [[m.txid, open(1, 18, 'addrA', 'Aru')]], bell(1) + REVEAL));
+    assert.equal(r.potZats, 200_000);
+    assert.equal(r.board[18]?.strength, 200_000);
+  });
+
   it('should keep a move mined after its bell off the board but in the pot', () => {
     const m = move(1, 'BBBB', { timeSec: bell(1) + 5 });
     const r = replay(input([m], [[m.txid, open(1, 18, 'addrA', 'Aru')]], bell(1) + REVEAL));
