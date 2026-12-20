@@ -126,6 +126,20 @@ Use a fresh address from your wallet as the payout address. It is the only link 
 
 **You also trust** the drand quicknet network (a threshold network run by the League of Entropy) to publish rounds on time and not early, and Zcash block timestamps to be roughly honest about when a move was mined.
 
+## Try to cheat
+
+Every row is a way to cheat and the test that shows it fails.
+
+| Who cheats | How | What happens | Test |
+|---|---|---|---|
+| A player | Sees other bids, then bids after the bell | A move mined after its bell stays off the board (its coins still go to the pot) | `test/game.test.ts`: should keep a move mined after its bell off the board but in the pot |
+| A player | Seals a bid to another bell's drand round to open it early | The move is ignored | `test/game.test.ts`: should ignore a move sealed to the wrong drand round |
+| A player | Bids below the minimum | It never takes land | `test/game.test.ts`: should ignore a move below the minimum bid on the board |
+| A player | The same payment shows up twice | It counts once | `test/game.test.ts`: should count a payment the wallet lists twice only once |
+| The referee | Opens a bid before its bell | Impossible: drand has not published the key yet | `test/seal.test.ts`: should open a move after its round and refuse before |
+| The referee | Re-posts an old game to pay it twice | The game that starts last always wins | `test/rotation.test.ts`: should not switch back when an older game is posted again later |
+| The referee | Changes a result | `npm run verify` rebuilds every bell from the chain with the viewing key and shows the difference | `src/cli/verify.ts` |
+
 ## Check a game yourself
 
 When the last bell is settled, the site's "Check it yourself" page shows the kazan's viewing key. Then:
