@@ -12,6 +12,7 @@ export interface ZingoOptions {
   logFile: string;
   chain?: 'testnet' | 'mainnet';
   viewKey?: { ufvk: string; birthday: number };
+  maxChildAgeMs?: number;
 }
 
 interface Pending {
@@ -48,6 +49,7 @@ export class ZingoSession implements Wallet {
   private buffer = '';
   private pending: Pending | null = null;
   private queue: Promise<unknown> = Promise.resolve();
+  private startedAt = 0;
 
   constructor(private readonly opts: ZingoOptions) {}
 
@@ -73,6 +75,7 @@ export class ZingoSession implements Wallet {
       this.child = null;
     });
     this.child = child;
+    this.startedAt = Date.now();
     this.buffer = '';
     return child;
   }
@@ -128,6 +131,7 @@ export class ZingoSession implements Wallet {
   }
 
   async transfers(memoFilter?: string): Promise<Transfer[]> {
+    if (this.tooOld()) await this.restartAndSync();
     return parseTransfers(await this.run(memoFilter ? `messages ${memoFilter}` : 'messages'));
   }
 
@@ -148,6 +152,25 @@ export class ZingoSession implements Wallet {
     const out = (await this.run('export_ufvk')) as { ufvk?: unknown; birthday?: unknown };
     if (typeof out.ufvk !== 'string') throw new Error('export_ufvk returned no key');
     return { ufvk: out.ufvk, birthday: Number(out.birthday ?? 0) };
+  }
+
+  private tooOld(): boolean {
+    const max = this.opts.maxChildAgeMs;
+    return max !== undefined && this.child !== null && this.pending === null && Date.now() - this.startedAt > max;
+  }
+
+  // zingolib-cli can stop syncing after a network outage while still answering, so long-lived readers restart it
+  private async restartAndSync(): Promise<void> {
+    const old = this.child;
+    this.child = null;
+    old?.stdin.write('quit\n');
+    setTimeout(() => old?.kill(), 1500);
+    const until = Date.now() + 90_000;
+    while (Date.now() < until) {
+      if ((await this.syncPercent().catch(() => 0)) >= 100) return;
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    log.info('zingolib-cli still syncing after a restart', { waitedMs: 90_000 });
   }
 
   async close(): Promise<void> {

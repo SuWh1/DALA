@@ -19,4 +19,23 @@ describe('ZingoSession', () => {
     assert.deepEqual(restoreArgs(key, true), []);
     assert.deepEqual(restoreArgs(undefined, false), []);
   });
+
+  it('should read from a fresh wallet process once the old one has run too long', async () => {
+    const z = new ZingoSession({ bin: FAKE, dataDir: '/nonexistent', server: 'none', logFile: '/dev/null', maxChildAgeMs: 200 });
+    const first = (await z.run('pid', 3000)) as { pid: number };
+    await new Promise((r) => setTimeout(r, 300));
+    await z.transfers().catch(() => undefined);
+    const second = (await z.run('pid', 3000)) as { pid: number };
+    assert.notEqual(second.pid, first.pid);
+    await z.close();
+  });
+
+  it('should keep the same wallet process while it is young', async () => {
+    const z = new ZingoSession({ bin: FAKE, dataDir: '/nonexistent', server: 'none', logFile: '/dev/null', maxChildAgeMs: 60_000 });
+    const first = (await z.run('pid', 3000)) as { pid: number };
+    await z.transfers().catch(() => undefined);
+    const second = (await z.run('pid', 3000)) as { pid: number };
+    assert.equal(second.pid, first.pid);
+    await z.close();
+  });
 });

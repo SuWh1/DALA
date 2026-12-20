@@ -28,6 +28,7 @@ const cfg = {
   faucetZats: num('FAUCET_ZATS', 1_000_000),
   faucetCap: num('FAUCET_CAP', 0),
   tickMs: num('TICK_MS', 8000),
+  walletMaxAgeMs: num('WALLET_MAX_AGE_MS', 15 * 60_000),
   announce: process.env.ANNOUNCE ?? '',
   vault: process.env.VAULT_NAME ?? 'vault',
 };
@@ -88,7 +89,7 @@ function send(res: http.ServerResponse, status: number, body: unknown): void {
 
 async function main(): Promise<void> {
   const sim = cfg.simulate ? await startSimulation() : null;
-  const wallet: Wallet = sim?.wallet ?? new ZingoSession({ bin: cfg.bin, dataDir: path.join(cfg.data, cfg.vault), server: cfg.server, logFile: path.join(cfg.data, `${cfg.vault}-cli.log`) });
+  const wallet: Wallet = sim?.wallet ?? new ZingoSession({ bin: cfg.bin, dataDir: path.join(cfg.data, cfg.vault), server: cfg.server, logFile: path.join(cfg.data, `${cfg.vault}-cli.log`), maxChildAgeMs: cfg.walletMaxAgeMs });
   const engine = new Engine({
     wallet,
     stateFile: path.join(cfg.data, cfg.simulate ? 'sim-state.json' : `referee-${cfg.vault}.json`),

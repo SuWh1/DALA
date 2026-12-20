@@ -167,7 +167,7 @@ cloudflared tunnel --url http://localhost:8787
 
 Put the tunnel URL in the `rewrites` of `vercel.json` and deploy (`npx vercel --prod`). The referee posts the game announcement once, opens the bids after every bell, pays the winners and publishes the viewing key on its own.
 
-Settings (environment): `LAST_CALL` seconds before a bell when new moves go to the next bell (default 180), `REVEAL_DELAY` seconds the referee waits after a bell before opening the bids (150), `PAYOUT_FEE` zatoshis kept for the prize transaction fee (30000), `FAUCET_CAP` daily claims for the built-in coin tap (0, which keeps it off).
+Settings (environment): `LAST_CALL` seconds before a bell when new moves go to the next bell (default 180), `REVEAL_DELAY` seconds the referee waits after a bell before opening the bids (150), `PAYOUT_FEE` zatoshis kept for the prize transaction fee (30000), `FAUCET_CAP` daily claims for the built-in coin tap (0, which keeps it off), `WALLET_MAX_AGE_MS` how long one zingolib-cli process may run before the referee restarts it and waits for a fresh sync (900000), because zingolib can stop syncing after a network outage while it keeps answering.
 
 ## Project layout
 
@@ -186,7 +186,7 @@ The core is pure: `replay()` rebuilds a whole game from the payments the kazan r
 ## Tests
 
 ```bash
-npm test            # 118 unit tests
+npm test            # 120 unit tests
 npm run e2e         # 66 Playwright tests in Chrome: full practice rounds on desktop and phone, plus a real-game flow
 npm run typecheck
 npm run build
