@@ -6,7 +6,46 @@ A hidden-move land grab on the Kazakh steppe, played with private Zcash payments
 
 Every bell, riders secretly send coins at a tile of the steppe. Nobody can see the moves, not the other players and not the referee. When the bell rings, every pouch opens at the same moment and the biggest bid takes each tile. Hold the most land at the last bell and you win the kazan.
 
-![DALA board](docs/board.png)
+![The last bell of game r1 on Zcash testnet](docs/board.png)
+
+**Trailer (76 s):** [docs/dala-trailer.mp4](docs/dala-trailer.mp4)
+
+## A real game, already played
+
+Game **r1** ran on Zcash testnet on 20 December 2026, 04:15 to 04:47 Astana time: 6 bells, 5 minutes each, two bot riders and one human banner paying through the site's own payment link.
+
+| Place | Banner | Points | Prize |
+|---|---|---|---|
+| 1 | Bot Saiga | 5 | 0.00582 TAZ |
+| 2 | Aru | 3 | 0.00291 TAZ |
+| 3 | Bot Burkit | 2 | 0.00097 TAZ |
+
+- A move paid from the site's QR link: `7a74aa3c9c015b7baae75de3cf78bb622eb37c925ba92cfcc7509601ba5a9e50`
+- The prize payment, all three winners in one shielded transaction: `742f11827ec2f9f6353d93043c1f30887ba1a37215006418c9e1ebaa896d77d4`
+- The kazan's viewing key, birthday `4763720`:
+
+```
+uviewtest182fetdnq8h8ygs4lu9zqz3dha0qc2tqjjuqwe2wc690ly4aq7h8esjzzzakde4x7m522738ujt7lga6ph20u7su8zmy86qvg92kvj32cs2xzk368y4nhl44lus4sk9rr3y2p6pmfrudq6eh8a93vz58ky99uqsz4k7ugwlyrejg9y6jql7k23ujxcvnwpdumms9dpx2gnl5uf72svuac6l4juk8ly4r9xd73u7wh9p5zxum5hp9l42e7xeghglnlpm459nzspqkfl3wmgqr67al4jz9hexp3s82746vnxmscnpr5cwgmvss5e4mf509h4depcrrsuj8zusvez5c8847fm8d48aq9ngarp2uf0amxhh5vwlkhnrt4glg65ujskju50ufgthqy9l5zkqhazhheey3asy6ajqxqck2jw6ywfpxkesjkhd6a0ucu4fsluacj2x8gvpe7gm4t079lmfhq0l7jwprgtgr039tyxraegavm9srm9mhv
+```
+
+Anyone can replay it:
+
+```bash
+npm run verify -- uviewtest182fetdnq8h8ygs... 4763720
+```
+
+```
+6 pouches over 6 bells, kazan 0.01 TAZ
+prizes the rules give vs. prizes the kazan sent:
+  Bot Saiga      owed 0.00582      sent 0.00582  MATCH
+  Aru            owed 0.00291      sent 0.00291  MATCH
+  Bot Burkit     owed 0.00097      sent 0.00097  MATCH
+Every prize matches the public rules.
+```
+
+## Live game, Sunday 20 December
+
+Game **d1** is announced on chain: 16 bells, one every 30 minutes, from 13:00 to 21:00 Astana time (08:00 to 16:00 UTC), minimum bid 0.001 TAZ. Three bot riders play from the start. Open https://dala-steppe.vercel.app, get test coins from https://faucet.testnet.valargroup.dev and ride.
 
 ## How to play
 
@@ -15,6 +54,8 @@ Every bell, riders secretly send coins at a tile of the steppe. Nobody can see t
 3. **Highest bid takes it.** To take a tile you must bid more than its strength. Coins you add to your own tile make it stronger. If two challengers tie at the top, nobody takes it.
 
 Altyn Tau in the middle is worth 3 points, the six auls are worth 2, every other tile 1. Every coin goes into the kazan, and the top three banners split it 60 / 30 / 10 when the last bell rings.
+
+The game comes in three looks: felt (the default), night and ink. Switch with the three dots in the corner, or open `?theme=night` or `?theme=ink`.
 
 ## Why this needs Zcash
 
@@ -120,7 +161,7 @@ cloudflared tunnel --url http://localhost:8787
 
 Put the tunnel URL in the `rewrites` of `vercel.json` and deploy (`npx vercel --prod`). The referee posts the game announcement once, opens pouches after every bell, pays the winners and publishes the viewing key on its own.
 
-Settings (environment): `LAST_CALL` seconds before a bell when new moves go to the next bell (default 180), `REVEAL_DELAY` seconds the referee waits after a bell before opening pouches (150), `PAYOUT_FEE` zatoshis kept for the prize transaction fee (30000), `FAUCET_CAP` daily claims for the built-in coin tap (60, set 0 to turn it off).
+Settings (environment): `LAST_CALL` seconds before a bell when new moves go to the next bell (default 180), `REVEAL_DELAY` seconds the referee waits after a bell before opening pouches (150), `PAYOUT_FEE` zatoshis kept for the prize transaction fee (30000), `FAUCET_CAP` daily claims for the built-in coin tap (0, which keeps it off).
 
 ## Project layout
 
@@ -137,7 +178,7 @@ The core is pure: `replay()` rebuilds a whole game from the payments the kazan r
 ## Tests
 
 ```bash
-npm test            # 79 tests
+npm test            # 86 tests
 npm run typecheck
 npm run build
 ```
@@ -150,7 +191,7 @@ npm run build
 - The cut-off uses block timestamps, which miners can skew by a few minutes.
 - One game at a time per kazan wallet.
 - The payment link follows ZIP-321. It was tested by paying it with zingolib-cli, the engine inside Zingo. A wallet that drops the memo from a payment link sends coins that cannot count.
-- The built-in coin tap keeps its limits in memory.
+- The built-in coin tap is off by default and keeps its limits in memory.
 
 ## Team
 
